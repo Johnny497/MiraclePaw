@@ -1,10 +1,41 @@
 # MiraclePaw — private DeepSeek Flash presentation
 
-Updated 2026-11-29 HKT. This is the current guide for `presentation/deepseek-flash-demo`, based on Qwen presentation commit `38f5602ab76699281b9c1a850575bdeeff99662e`. `PRESENTATION_QWEN_DEMO.md` describes the historical Qwen branch; do not use its Qwen credentials, D1 prerequisites or Functions-only requirement for this branch.
+Updated 2026-11-30 HKT. This is the current guide for `presentation/deepseek-flash-demo`, based on Qwen presentation commit `38f5602ab76699281b9c1a850575bdeeff99662e`. `PRESENTATION_QWEN_DEMO.md` describes the historical Qwen branch; do not use its Qwen credentials, D1 prerequisites or Functions-only requirement for this branch.
 
 **Private Preview #18 passed two approved live DeepSeek calls on 2026-11-29 HKT.** A fictional two-turn Cantonese conversation confirmed Paw Paw's reply and recall. The Netlify Blobs record showed two admissions for the approved window. AI was then disabled and the free local experience was checked on the shutdown deploy. Only invited adult founders using fictional information are in scope.
 
 [Private Preview #18](https://deploy-preview-18--magenta-churros-99ffc3.netlify.app/) · [Draft PR #18](https://github.com/Johnny497/MiraclePaw/pull/18) · [Issue #17 acceptance record](https://github.com/Johnny497/MiraclePaw/issues/17#issuecomment-7251172307) · [Shutdown deploy](https://app.netlify.com/projects/magenta-churros-99ffc3/deploys/6b0bb48b5483d309d395867a). Tested application SHA: `9bf733eb748fc8d21846fcc8bd2ea0d54f10e716`.
+
+## Permanent private mode on PR #18
+
+Use `always-on` on the existing [Private Deploy Preview #18](https://deploy-preview-18--magenta-churros-99ffc3.netlify.app/). This mode is available 24/7 while enabled. The server applies a rolling limit of 12 admitted DeepSeek requests per 60 seconds across the team using one strongly consistent Netlify Blobs record and conditional writes. The record contains at most 12 timestamps. Netlify's code-based edge rule is 3 requests per 60 seconds per IP and domain. Local crisis handling runs before the shared server limiter and is also available in the browser. DeepSeek reply text passes the existing output moderation before release. Successful upstream replies show **DeepSeek 已回覆**. Local replies and errors use separate status text.
+
+The exact preview hostname, private Netlify team access and branch-specific passcode protect this mode. The server keeps the DeepSeek key and sends only the current message, up to 12 recent messages and the fixed role prompt. Raw conversations are not stored by MiraclePaw. The owner reported that the account has free unlimited DeepSeek API access. The application uses the existing key and does not reserve or settle model spend in `always-on` mode.
+
+### Netlify settings
+
+Apply values through the branch override for `presentation/deepseek-flash-demo`. Keep **Deploy Preview visibility** set to **Private**.
+
+| Variable | Value |
+|---|---|
+| `PRESENTATION_QUOTA_MODE` | `always-on` |
+| `PRESENTATION_AI_ENABLED` | `true` |
+| `AI_CHAT_DISABLED` | `false` |
+| `PRESENTATION_PREVIEW_HOST` | `deploy-preview-18--magenta-churros-99ffc3.netlify.app` |
+| `AI_QUOTA_ENABLED` | `true` for the rolling abuse limiter |
+| `PRESENTATION_LOCAL_SAFETY_ACCEPTED` | `true` |
+| `DEEPSEEK_API_KEY`, `DEMO_PASSCODE` | Existing branch-specific server secrets |
+| `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL` | Defaults `deepseek-flash`, `https://api.deepseek.com` |
+| `AI_CHAT_ENABLED`, `DEEPSEEK_TEST_ENABLED` | `false` or absent in this branch |
+| `PRESENTATION_DEPLOY_APPROVED` | `true` during the explicit build, then `false` |
+
+`PRESENTATION_ALPHA_START`, `PRESENTATION_DEEPSEEK_PRICE_REVIEWED` and the fixed-window settings `PRESENTATION_QUOTA_WINDOW_ID`, `PRESENTATION_QUOTA_START`, `PRESENTATION_QUOTA_END` and `PRESENTATION_QUOTA_MAX_REQUESTS` only apply to the legacy trial modes. Permanent mode uses no start time, expiry, daily request counter, trial counter or cost ledger.
+
+1. For activation or a future update, set the values above, temporarily open the build gate, then select **Options → Retry with latest branch commit** on the existing PR #18 deploy in Netlify.
+2. After the deploy completes, set the build gate back to `false`. The runtime keeps its deployed settings. Sign in through Netlify team access, enter the existing passcode and send fictional Cantonese text. Confirm **DeepSeek 已回覆**, then ask the app to recall a fictional detail from the first message.
+3. For an emergency stop, set `AI_CHAT_DISABLED=true` and `PRESENTATION_AI_ENABLED=false`, temporarily open the build gate and redeploy PR #18. Restore the build gate to `false` after the shutdown deploy. The runtime changes take effect on that deployment.
+
+The following sections also document the previous fixed-window and seven-day modes for historical reference.
 
 ## Implemented behavior
 
@@ -138,4 +169,4 @@ node --input-type=module -e 'import {randomUUID} from "node:crypto"; const start
 
 See `docs/PRESENTATION_DEEPSEEK_TEST_RESULTS.md` for fresh results. Mock request/response tests prove local behavior with fictional transports; they do not prove actual DeepSeek availability, Cantonese quality, live memory recall, platform billing, deployed Blobs consistency or deployed Netlify privacy. Local crisis rules are retained, not clinically certified. No real audience/self-service or youth launch is authorized.
 
-The [Issue #17 acceptance record](https://github.com/Johnny497/MiraclePaw/issues/17#issuecomment-7251172307) documents the matching live test and shutdown. Current branch settings are `PRESENTATION_AI_ENABLED=false`, `AI_CHAT_DISABLED=true` and `PRESENTATION_DEPLOY_APPROVED=false`. Provider billing, general Hong Kong account eligibility and deployed edge rate-limit behavior remain unverified. Any further live window requires owner approval.
+The [Issue #17 acceptance record](https://github.com/Johnny497/MiraclePaw/issues/17#issuecomment-7251172307) documents the matching live test and shutdown. The seven-day staging deployment used `PRESENTATION_AI_ENABLED=false`, `AI_CHAT_DISABLED=true` and `PRESENTATION_DEPLOY_APPROVED=false`. Provider billing, general Hong Kong account eligibility and deployed edge rate-limit behavior remain unverified. Any further live window requires owner approval.

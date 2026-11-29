@@ -2,7 +2,7 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import {triageInput,triageOutput} from '../lib/crisis-triage.mjs';
 import {buildCompleteContext} from '../lib/providers/orchestrator.mjs';
 import {PRESENTATION_ROLE} from '../lib/presentation/role.mjs';
-import {createPresentationQuota,PresentationQuotaDenied} from '../lib/presentation/blob-quota.mjs';
+import {ALWAYS_ON_MODE,createPresentationQuota,PresentationQuotaDenied} from '../lib/presentation/blob-quota.mjs';
 import {ALPHA_MODE} from '../lib/presentation/alpha-quota.mjs';
 import {generateDeepSeekPresentation,validateDeepSeekConfig,PresentationUpstreamFailure} from '../lib/presentation/deepseek-transport.mjs';
 
@@ -59,8 +59,11 @@ export function createPresentationHandler({env=process.env,fetchDeepSeek=globalT
       const localOutput=triageOutput(reply);
       if(localOutput.blockGeneration)return json({reply:localOutput.reply,crisis:true});
       quota.assertActive(lease,0); // Do not release model text after the reservation expires.
+      if(lease.mode===ALWAYS_ON_MODE)return json({reply,crisis:false,source:'deepseek',quotaMode:ALWAYS_ON_MODE});
       return json(alpha?{reply,crisis:false,quotaMode:ALPHA_MODE}:{reply,crisis:false});
     }catch(error){
+      if(error instanceof PresentationQuotaDenied && error.reason==='RATE_LIMIT')
+        return json({code:'AI_LIMIT',error:'星爪而家收到太多訊息，等一陣再試。免費本地陪伴仍然可以使用。'},429);
       if(error instanceof PresentationQuotaDenied || error?.kind==='LIMIT')
         return json({code:'AI_LIMIT',error:'展示版暫時達到使用限制；唔需要連續重試。免費本地陪伴仍然可以使用。'},503);
       if(error instanceof PresentationUpstreamFailure && error.kind==='TIMEOUT')

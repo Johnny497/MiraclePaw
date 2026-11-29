@@ -40,6 +40,27 @@ test('Private Alpha replies with the mode after quota reservation and usage sett
   assert.deepEqual(s.calls.at(-1)[2].pending,[]);
   assert.equal(s.calls.at(-1)[2].budgetUsedMicroHkd,2880);
 });
+test('always-on labels validated DeepSeek replies and keeps crisis support after rate limiting',async()=>{
+  const target=`https://${ALPHA_PREVIEW_HOST}/api/presentation-chat`;
+  const s=setup({env:env({PRESENTATION_QUOTA_MODE:'always-on',PRESENTATION_PREVIEW_HOST:ALPHA_PREVIEW_HOST,
+    PRESENTATION_DEEPSEEK_PRICE_REVIEWED:undefined,PRESENTATION_QUOTA_WINDOW_ID:undefined})});
+  const send=message=>s.handler(request(message,[],'fictional-demo-passcode',target));
+  for(let i=0;i<12;i++){
+    const r=await send('今日想傾下天氣');
+    assert.equal(r.status,200);
+    assert.deepEqual(await r.json(),{reply:'我喺度陪你。',crisis:false,source:'deepseek',quotaMode:'always-on'});
+  }
+  const throttled=await send('今日想傾下天氣');
+  assert.equal(throttled.status,429);
+  assert.equal((await throttled.json()).source,undefined);
+  const local=await send('我想自殺');
+  assert.equal(local.status,200);
+  const body=await local.json();
+  assert.equal(body.crisis,true);
+  assert.equal(body.source,undefined);
+  assert.equal(s.calls.filter(([op])=>op==='deepseek').length,12);
+  assert(s.calls.filter(([op])=>op==='quota').every(([,key])=>key==='always-on-rate-v1'));
+});
 test('local current and historical crisis bypass quota and DeepSeek',async()=>{const s=setup();for(const [message,history] of [['我而家想自殺',[]],['傾下天氣',[{role:'user',content:'我想自殺'}]]]){const r=await s.handler(request(message,history));assert.equal(r.status,200);const body=await r.json();assert.equal(body.crisis,true);assert.match(body.reply,/2389 2222/u);}assert.equal(s.calls.length,0);});
 test('one quota admission precedes one nonstreaming DeepSeek request',async()=>{const s=setup();const r=await s.handler(request('我叫阿明，今日想傾下天氣',[{role:'user',content:'你好'},{role:'assistant',content:'你好呀'}]));assert.equal(r.status,200);assert.equal((await r.json()).reply,'我喺度陪你。');assert.deepEqual(s.calls.map(x=>x[0]),['read-quota','quota','deepseek']);const q=s.calls[2];assert.equal(q[1],`${APPROVED_BASE_URL}/chat/completions`);assert.equal(q[2].redirect,'error');const body=JSON.parse(q[2].body);assert.equal(body.model,'deepseek-flash');assert.equal(body.stream,false);assert.deepEqual(body.thinking,{type:'disabled'});assert.equal(body.enable_thinking,undefined);assert.equal(body.n,undefined);assert.equal(body.max_tokens,420);assert.equal(body.messages.at(-1).content,'我叫阿明，今日想傾下天氣');assert.deepEqual(body.messages.slice(1,3).map(x=>x.content),['你好','你好呀']);});
 test('model crisis output is replaced by fixed local support',async()=>{const s=setup({deepseekResult:deepseekResponse('我想自殺')});const r=await s.handler(request());assert.equal((await r.json()).crisis,true);assert.deepEqual(s.calls.map(x=>x[0]),['read-quota','quota','deepseek']);});

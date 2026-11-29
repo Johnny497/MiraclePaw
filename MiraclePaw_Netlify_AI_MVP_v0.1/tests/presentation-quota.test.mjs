@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPresentationQuota,QUOTA_STORE} from '../netlify/lib/presentation/blob-quota.mjs';
+import {ALWAYS_ON_RATE_KEY,ALWAYS_ON_RATE_LIMIT,createPresentationQuota,QUOTA_STORE} from '../netlify/lib/presentation/blob-quota.mjs';
 import {deploymentApproved} from '../scripts/presentation-deploy-guard.mjs';
 
 const start=1795867200000;
@@ -168,6 +168,54 @@ test('Private Alpha requires the exact Preview, price review, approved start and
   }
   const wrong=alphaEnv({PRESENTATION_PREVIEW_HOST:new URL(url).hostname});
   await assert.rejects(quota(l,wrong,()=>alphaStart+1000).reserve(url));
+  assert.equal(l.calls.length,0);
+});
+
+const alwaysOnEnv=(overrides={})=>alphaEnv({PRESENTATION_QUOTA_MODE:'always-on',
+  PRESENTATION_ALPHA_START:'0',PRESENTATION_DEEPSEEK_PRICE_REVIEWED:undefined,...overrides});
+
+test('always-on mode rolls the minute and keeps accepting after 700 requests and seven days',async()=>{
+  const l=ledger(),e=alwaysOnEnv();
+  let time=alphaStart;
+  const reserve=()=>quota(l,e,()=>time).reserve(alphaUrl);
+  for(let minute=0;minute<60;minute++){
+    for(let i=0;i<ALWAYS_ON_RATE_LIMIT;i++)await reserve();
+    await assert.rejects(reserve(),{reason:'RATE_LIMIT'});
+    time+=60000;
+  }
+  time+=8*dayMs;
+  await reserve();
+  assert.deepEqual(l.row,{timestamps:[time]});
+  assert.equal(l.calls.filter(([op])=>op==='set').length,721);
+  assert(l.calls.every(([,key])=>key===ALWAYS_ON_RATE_KEY));
+});
+
+test('always-on shares a rolling rate across instances and denies ambiguous writes',async()=>{
+  const l=ledger(),e=alwaysOnEnv();let time=alphaStart;
+  const reserve=()=>quota(l,e,()=>time).reserve(alphaUrl);
+  await reserve();
+  time+=1000;
+  for(let i=0;i<ALWAYS_ON_RATE_LIMIT-2;i++)await reserve();
+  const burst=await Promise.allSettled(Array.from({length:18},reserve));
+  assert.equal(burst.filter(result=>result.status==='fulfilled').length,1);
+  time+=59000;
+  await reserve(); // Only the first timestamp has expired.
+  assert.equal(l.row.timestamps.length,ALWAYS_ON_RATE_LIMIT);
+  await assert.rejects(reserve(),{reason:'RATE_LIMIT'});
+
+  const lost=ledger(),original=lost.store.setJSON;
+  lost.store.setJSON=async(...args)=>{await original(...args);throw new Error('lost receipt');};
+  await assert.rejects(quota(lost,e,()=>time).reserve(alphaUrl));
+  assert.equal(lost.calls.filter(([op])=>op==='set').length,1);
+});
+
+test('always-on requires trusted preview context, the exact host and enabled safety gates',async()=>{
+  const l=ledger();
+  for(const overrides of [{AI_CHAT_DISABLED:'true'},{PRESENTATION_AI_ENABLED:'false'},{AI_QUOTA_ENABLED:'false'},
+    {PRESENTATION_LOCAL_SAFETY_ACCEPTED:'false'},{CONTEXT:'production'}]){
+    await assert.rejects(quota(l,alwaysOnEnv(overrides)).reserve(alphaUrl));
+  }
+  await assert.rejects(quota(l,alwaysOnEnv({PRESENTATION_PREVIEW_HOST:host})).reserve(url));
   assert.equal(l.calls.length,0);
 });
 

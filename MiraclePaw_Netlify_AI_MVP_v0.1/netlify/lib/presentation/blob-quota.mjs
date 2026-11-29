@@ -6,14 +6,18 @@ import {ALPHA_MODE,ALPHA_PRICE_ATTESTATION,ALPHA_TRIAL_MS,ALPHA_LEDGER_KEY,ALPHA
 // Site-wide, strongly consistent ledgers shared across cold starts and redeploys.
 export const QUOTA_STORE='miraclepaw-deepseek-demo-quota-v1';
 export const PRESENTATION_PRICE_ATTESTATION='deepseek-flash-20261128';
+export const ALWAYS_ON_MODE='always-on';
+export const ALWAYS_ON_RATE_KEY='always-on-rate-v1';
+export const ALWAYS_ON_RATE_LIMIT=12;
+const RATE_WINDOW_MS=60000;
 const FIXED_POLICY='deepseek-presentation-v1';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 const PREVIEW=/^deploy-preview-[1-9][0-9]*--magenta-churros-99ffc3\.netlify\.app$/u;
 
 export class PresentationQuotaDenied extends Error {
-  constructor(){super('presentation_quota_denied');this.name='PresentationQuotaDenied';}
+  constructor(reason){super('presentation_quota_denied');this.name='PresentationQuotaDenied';this.reason=reason;}
 }
-const deny=()=>{throw new PresentationQuotaDenied();};
+const deny=reason=>{throw new PresentationQuotaDenied(reason);};
 const integer=value=>typeof value==='string' && /^[0-9]+$/u.test(value) && Number.isSafeInteger(Number(value))?Number(value):NaN;
 function enabled(env){
   return env?.CONTEXT==='deploy-preview' && env.PRESENTATION_AI_ENABLED==='true' && env.AI_CHAT_DISABLED==='false';
@@ -42,6 +46,16 @@ function reserveFixed(record,previous){
   return {...record,admissions:count+1,reservedHkdCents:(count+1)*100};
 }
 
+function reserveAlwaysOn(previous,time){
+  if(!Number.isSafeInteger(time))deny();
+  const timestamps=previous===null?[]:previous.timestamps;
+  if(!Array.isArray(timestamps) || timestamps.length>ALWAYS_ON_RATE_LIMIT ||
+    timestamps.some(stamp=>!Number.isSafeInteger(stamp) || stamp<0 || stamp>time))deny();
+  const recent=timestamps.filter(stamp=>stamp>time-RATE_WINDOW_MS);
+  if(recent.length>=ALWAYS_ON_RATE_LIMIT)deny('RATE_LIMIT');
+  return {timestamps:[...recent,time]};
+}
+
 async function withStore(getStore,operation){
   const store=getStore({name:QUOTA_STORE,consistency:'strong'});
   let timer;
@@ -68,6 +82,10 @@ export function createPresentationQuota({env=process.env,getStore=netlifyGetStor
     if(!enabled(env) || env.AI_QUOTA_ENABLED!=='true' || env.PRESENTATION_LOCAL_SAFETY_ACCEPTED!=='true' ||
       !Number.isSafeInteger(time))deny();
     const mode=env.PRESENTATION_QUOTA_MODE??'fixed';
+    if(mode===ALWAYS_ON_MODE){
+      if(env.PRESENTATION_PREVIEW_HOST!==ALPHA_PREVIEW_HOST)deny();
+      return {mode,key:ALWAYS_ON_RATE_KEY};
+    }
     if(mode!=='fixed' && mode!==ALPHA_MODE)deny();
     const cfg=mode===ALPHA_MODE?alphaSettings(env):fixedSettings(env);
     if(cfg.start>time || time>=cfg.end || (mode==='fixed' && time+20000>=cfg.end))deny();
@@ -78,8 +96,9 @@ export function createPresentationQuota({env=process.env,getStore=netlifyGetStor
     const time=now(),cfg=settings(time);
     if(lease?.route!=='presentation' || lease.host!==env.PRESENTATION_PREVIEW_HOST ||
       lease.mode!==cfg.mode || lease.windowId!==cfg.key || lease.expiresAt!==cfg.end ||
-      !Number.isSafeInteger(timeoutMs) || timeoutMs<0 || timeoutMs>18000 ||
-      time+timeoutMs+1000>=cfg.end || (cfg.mode===ALPHA_MODE && timeoutMs>0 && lease.day!==alphaDay(time)))deny();
+      !Number.isSafeInteger(timeoutMs) || timeoutMs<0 || timeoutMs>18000)deny();
+    if(cfg.mode===ALWAYS_ON_MODE)return;
+    if(time+timeoutMs+1000>=cfg.end || (cfg.mode===ALPHA_MODE && timeoutMs>0 && lease.day!==alphaDay(time)))deny();
   }
 
   async function reserve(requestUrl){
@@ -91,21 +110,31 @@ export function createPresentationQuota({env=process.env,getStore=netlifyGetStor
         ...(cfg.mode===ALPHA_MODE?{day:alphaDay(time),reservationId:randomUUID()}:{})});
       assertActive(lease,18000);
       return await withStore(getStore,async(store,bounded)=>{
-        const saved=await bounded(store.getWithMetadata(cfg.key,{type:'json',consistency:'strong'}));
-        const condition=readCondition(saved);
-        assertActive(lease,18000);
-        const prior=saved?.data??null;
-        const next=cfg.mode===ALPHA_MODE?
-          reserveAlpha(prior,{start:cfg.start,day:lease.day,reservationId:lease.reservationId}):
-          reserveFixed(cfg.record,prior);
-        if(next===null)deny();
-        // One conditional write admits the request. Ambiguous or conflicting writes never dispatch.
-        const result=await bounded(store.setJSON(cfg.key,next,condition));
-        if(result?.modified!==true)deny();
-        assertActive(lease,18000);
-        return lease;
+        const attempts=cfg.mode===ALWAYS_ON_MODE?3:1;
+        for(let attempt=0;attempt<attempts;attempt++){
+          const saved=await bounded(store.getWithMetadata(cfg.key,{type:'json',consistency:'strong'}));
+          const condition=readCondition(saved);
+          assertActive(lease,18000);
+          const prior=saved?.data??null;
+          let next;
+          if(cfg.mode===ALWAYS_ON_MODE)next=reserveAlwaysOn(prior,now());
+          else if(cfg.mode===ALPHA_MODE)next=reserveAlpha(prior,{start:cfg.start,day:lease.day,reservationId:lease.reservationId});
+          else next=reserveFixed(cfg.record,prior);
+          if(next===null)deny();
+
+          // Admit only after a confirmed write. Retry an explicit CAS conflict, never an uncertain write.
+          const result=await bounded(store.setJSON(cfg.key,next,condition));
+          if(result?.modified===false)continue;
+          if(result?.modified!==true)deny();
+          assertActive(lease,18000);
+          return lease;
+        }
+        deny();
       });
-    }catch{deny();}
+    }catch(error){
+      if(error instanceof PresentationQuotaDenied)throw error;
+      deny();
+    }
   }
 
   async function settle(lease,usage){
@@ -114,7 +143,7 @@ export function createPresentationQuota({env=process.env,getStore=netlifyGetStor
     if(cost===null)return;
     try{
       await withStore(getStore,async(store,bounded)=>{
-        // Only settlement retries CAS conflicts. The pending ID makes settlement idempotent.
+        // The pending ID makes settlement idempotent.
         for(let attempt=0;attempt<4;attempt++){
           const saved=await bounded(store.getWithMetadata(ALPHA_LEDGER_KEY,{type:'json',consistency:'strong'}));
           if(saved===null)return;

@@ -165,6 +165,30 @@ test('a confirmed Private Alpha conversation can exceed 20 turns with bounded hi
   assert.match(s.e.connectionStatus.textContent,/已收到伺服器回覆/u);
 });
 
+test('always-on has no browser turn cap, and only an attributed success shows the DeepSeek status',async()=>{
+  let available=false;
+  const s=simulate(async()=>available?
+    new Response(JSON.stringify({reply:'我陪你傾下。',crisis:false,source:'deepseek',quotaMode:'always-on'})):
+    new Response('{}',{status:503}));
+  s.unlock();
+  for(let i=0;i<21;i++){
+    s.e.userInput.value='今日天氣好';
+    s.e.chatForm.fire('submit');
+    await settle();
+  }
+  assert.equal(s.requests.length,21);
+  assert.match(s.e.connectionStatus.textContent,/AI 暫時唔可用/u);
+  available=true;
+  for(let i=0;i<8;i++){
+    s.e.userInput.value='繼續傾天氣';
+    s.e.chatForm.fire('submit');
+    await settle();
+  }
+  assert.equal(s.requests.length,29);
+  assert.equal(JSON.parse(s.requests.at(-1)[1].body).history.length,12);
+  assert.equal(s.e.connectionStatus.textContent,'DeepSeek 已回覆');
+});
+
 test('reset hides fallback and reopens consent/password gate',async()=>{
   const s=simulate(),e=s.e;
   s.unlock();
