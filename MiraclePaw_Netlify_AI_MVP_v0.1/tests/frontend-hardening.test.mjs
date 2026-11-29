@@ -151,6 +151,20 @@ test('AI turn cap does not suppress free local crisis support',async()=>{
   assert.equal(s.requests.length,20);assert.match(s.e.messages.children.at(-1).children[0].textContent,/2389 2222/u);
 });
 
+test('a confirmed Private Alpha conversation can exceed 20 turns with bounded history',async()=>{
+  const s=simulate(async()=>new Response(JSON.stringify({reply:'我陪你傾下。',crisis:false,
+    quotaMode:'private-alpha'}),{status:200}));
+  s.unlock();
+  for(let i=0;i<21;i++){
+    s.e.userInput.value='今日天氣好';
+    s.e.chatForm.fire('submit');
+    await settle();
+  }
+  assert.equal(s.requests.length,21);
+  assert.equal(JSON.parse(s.requests.at(-1)[1].body).history.length,12);
+  assert.match(s.e.connectionStatus.textContent,/已收到伺服器回覆/u);
+});
+
 test('reset hides fallback and reopens consent/password gate',async()=>{
   const s=simulate(),e=s.e;
   s.unlock();

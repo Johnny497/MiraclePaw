@@ -67,6 +67,45 @@ Changing a variable's context does not erase secrets captured by older deploy sn
 2. Open the latest **Deploy Preview #18** deploy in Netlify and select **Options → Retry with latest branch commit**. Wait for completion. Review the base directory `MiraclePaw_Netlify_AI_MVP_v0.1`, publish directory `public`, functions directory `netlify/functions`, Node 24 and the deployment status. Use the stable Preview URL linked above. Environment edits reach the Function after a new deploy.
 3. In a signed-out session, verify denial for the homepage, `/api/presentation-chat` and the direct Function path. Check any additional Preview aliases in use as well. For an AI-disabled deploy, the app should fall back to free local companionship.
 
+## DeepSeek Private Alpha on Preview #18
+
+Private Alpha admits team requests around the clock for seven elapsed days. The shared limits are 100 admissions per Hong Kong calendar day and 700 over the trial. The trial end is enforced by the Function using the approved start time. The presentation-only 30-minute and 20-request limits apply to the fixed mode. Alpha conversations have no browser-side turn limit after the server confirms the mode. Each request still includes at most 12 prior messages.
+
+The site-wide Netlify Blobs ledger stores the trial count, daily count, Hong Kong calendar-month budget and unsettled reservation IDs in one record. A strongly consistent read and one conditional write reserve every admission and its maximum cost together. A conflicting or uncertain reservation never reaches DeepSeek. A successful DeepSeek receipt settles the hold once. An ambiguous outcome retains the hold and the admission. A new non-overlapping trial in the same calendar month retains the monthly budget used.
+
+### Cost verification, reviewed 2026-11-29 HKT
+
+[DeepSeek official pricing](https://api-docs.deepseek.com/quick_start/pricing/) identifies `deepseek-flash` as DeepSeek-V4.1-Flash-1017 and lists peak uncached input at US$0.30 and peak output at US$1.20 per million tokens. We use these prices at all hours, treat all prompt tokens as cache misses and use HK$8 per US$1 for the budget model. The [HKMA linked exchange rate band](https://www.hkma.gov.hk/eng/key-functions/money/linked-exchange-rate-system/) is HK$7.75–7.85 per US$1.
+
+- Each admission first reserves **HK$2.520615** for up to 1,048,576 input tokens (rounded above the advertised 1M context) and 420 output tokens. The Function declines the request if this reserve would take the current month's ledger above **HK$50**.
+- The server reconciles a successful reservation from the provider's [reported token usage](https://api-docs.deepseek.com/quick_start/token_usage/), charging the peak rates above. Rounding is upward to the nearest millionth of HK$1. A missing or invalid receipt or a timed-out request keeps the full hold. It may exhaust the cap before 700 admissions.
+- A modeled 24,000 input tokens and 420 output tokens per call cost HK$0.061632, or **HK$43.1424 for 700**. This is an example, not a measured invoice. The cap applies to this Alpha's server ledger under the reviewed prices and exchange assumption. Account usage outside this route, separate Netlify charges and payment fees are outside the ledger. Recheck the provider rates before activation.
+
+### Netlify variables and activation
+
+Apply the following only through the exact source-branch override for `presentation/deepseek-flash-demo`. The project must show Deploy Preview visibility **Private**. Use the existing team login and separate trial passcode.
+
+| Variable | Disabled Preview | After paid-traffic approval |
+|---|---|---|
+| `PRESENTATION_QUOTA_MODE` | `private-alpha` | `private-alpha` |
+| `PRESENTATION_ALPHA_START` | Unset | Approved start time as UTC Unix epoch milliseconds. The server adds 604800000 ms. |
+| `PRESENTATION_DEEPSEEK_PRICE_REVIEWED` | `deepseek-flash-20261129-alpha-v1` | Same reviewed value |
+| `PRESENTATION_AI_ENABLED` | `false` | `true` |
+| `AI_CHAT_DISABLED` | `true` | `false` |
+| `PRESENTATION_DEPLOY_APPROVED` | `true` only for the build | `true` only for the build, then `false` |
+| `PRESENTATION_PREVIEW_HOST` | `deploy-preview-18--magenta-churros-99ffc3.netlify.app` | Same |
+| `AI_QUOTA_ENABLED`, `PRESENTATION_LOCAL_SAFETY_ACCEPTED` | `true` | Same |
+| `DEEPSEEK_API_KEY`, `DEMO_PASSCODE` | Existing branch-specific server secrets | Same |
+| `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL` | Defaults `deepseek-flash`, `https://api.deepseek.com` | Same defaults |
+| `AI_CHAT_ENABLED`, `DEEPSEEK_TEST_ENABLED` | `false` or absent | Same |
+
+The 100/700/HK$50 limits are enforced in code. The four short-window settings are read only in fixed mode.
+
+1. Convert the approved HKT start with `Date.parse()` using an ISO timestamp with the `+08:00` offset. Set `PRESENTATION_ALPHA_START` and the enabled values in the table.
+2. In Netlify, open the **PR #18 Deploy Preview** deploy details and select **Options → Retry with latest branch commit**. Wait for completion and confirm the exact Preview URL. Restore `PRESENTATION_DEPLOY_APPROVED=false` after deployment.
+3. After the approved start, an invited adult can sign in to the [private Preview](https://deploy-preview-18--magenta-churros-99ffc3.netlify.app/), enter the passcode, and send fictional Cantonese text. Check the first approved response and review the Blobs counters and DeepSeek provider usage.
+4. The trial closes automatically after seven days. For the emergency stop, set `AI_CHAT_DISABLED=true` and `PRESENTATION_AI_ENABLED=false`, reopen the build guard for the shutdown redeploy, then close it again. Runtime changes apply after the new deploy.
+
 ## Open a new live window after approval
 
 The first approval covered two requests and was consumed. Agree the next time window and request cap with the owner before enabling AI. Review direct DeepSeek pricing and key scope. For the two-call smoke test, each call has a 420-token output limit and the approved window lasts ten minutes.

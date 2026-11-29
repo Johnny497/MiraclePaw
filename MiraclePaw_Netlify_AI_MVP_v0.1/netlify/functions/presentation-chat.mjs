@@ -3,6 +3,7 @@ import {triageInput,triageOutput} from '../lib/crisis-triage.mjs';
 import {buildCompleteContext} from '../lib/providers/orchestrator.mjs';
 import {PRESENTATION_ROLE} from '../lib/presentation/role.mjs';
 import {createPresentationQuota,PresentationQuotaDenied} from '../lib/presentation/blob-quota.mjs';
+import {ALPHA_MODE} from '../lib/presentation/alpha-quota.mjs';
 import {generateDeepSeekPresentation,validateDeepSeekConfig,PresentationUpstreamFailure} from '../lib/presentation/deepseek-transport.mjs';
 
 const BODY_BYTES=30000;
@@ -50,11 +51,15 @@ export function createPresentationHandler({env=process.env,fetchDeepSeek=globalT
     try{
       validateDeepSeekConfig(env); // No quota is consumed for missing/invalid configuration.
       const lease=await quota.reserve(request.url);
-      const reply=await generateDeepSeekPresentation({env,messages:context.messages,fetchImpl:fetchDeepSeek,assertLease:quota.assertActive,lease});
+      const alpha=lease.mode===ALPHA_MODE;
+      const generated=await generateDeepSeekPresentation({env,messages:context.messages,fetchImpl:fetchDeepSeek,
+        assertLease:quota.assertActive,lease,includeUsage:alpha});
+      if(alpha)await quota.settle(lease,generated.usage);
+      const reply=alpha?generated.reply:generated;
       const localOutput=triageOutput(reply);
       if(localOutput.blockGeneration)return json({reply:localOutput.reply,crisis:true});
       quota.assertActive(lease,0); // Do not release model text after the reservation expires.
-      return json({reply,crisis:false});
+      return json(alpha?{reply,crisis:false,quotaMode:ALPHA_MODE}:{reply,crisis:false});
     }catch(error){
       if(error instanceof PresentationQuotaDenied || error?.kind==='LIMIT')
         return json({code:'AI_LIMIT',error:'展示版暫時達到使用限制；唔需要連續重試。免費本地陪伴仍然可以使用。'},503);

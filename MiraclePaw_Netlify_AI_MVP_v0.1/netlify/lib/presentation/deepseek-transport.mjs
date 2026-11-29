@@ -1,6 +1,7 @@
 // Dedicated presentation transport. No request is made by importing this module.
 export const APPROVED_BASE_URL='https://api.deepseek.com';
 export const APPROVED_MODEL='deepseek-flash';
+export const MAX_OUTPUT_TOKENS=420;
 const MAX_REQUEST_BYTES=30000;
 const MAX_RESPONSE_BYTES=32768;
 const TIMEOUT_MS=18000;
@@ -13,12 +14,12 @@ export function validateDeepSeekConfig(env) {
   if ((env?.DEEPSEEK_BASE_URL??APPROVED_BASE_URL)!==APPROVED_BASE_URL || (env?.DEEPSEEK_MODEL??APPROVED_MODEL)!==APPROVED_MODEL ||
       typeof env?.DEEPSEEK_API_KEY!=='string' || env.DEEPSEEK_API_KEY.length<12 || /\s/u.test(env.DEEPSEEK_API_KEY)) fail('CONFIG');
 }
-export async function generateDeepSeekPresentation({env,messages,fetchImpl=globalThis.fetch,assertLease,lease,timeoutMs=TIMEOUT_MS}={}) {
+export async function generateDeepSeekPresentation({env,messages,fetchImpl=globalThis.fetch,assertLease,lease,includeUsage=false,timeoutMs=TIMEOUT_MS}={}) {
   validateDeepSeekConfig(env);
   if (typeof fetchImpl!=='function' || typeof assertLease!=='function' || !Array.isArray(messages) ||
       !Number.isSafeInteger(timeoutMs) || timeoutMs<1 || timeoutMs>TIMEOUT_MS) fail('CONFIG');
   assertLease(lease,timeoutMs);
-  const serialized=JSON.stringify({model:APPROVED_MODEL,messages,stream:false,max_tokens:420,thinking:{type:'disabled'}});
+  const serialized=JSON.stringify({model:APPROVED_MODEL,messages,stream:false,max_tokens:MAX_OUTPUT_TOKENS,thinking:{type:'disabled'}});
   if (new TextEncoder().encode(serialized).length>MAX_REQUEST_BYTES) fail('CONTEXT');
   const controller=new AbortController();
   let timer;
@@ -52,7 +53,8 @@ export async function generateDeepSeekPresentation({env,messages,fetchImpl=globa
        new TextEncoder().encode(message.content).length>3600 ||
        message.tool_calls!=null || message.function_call!=null || message.refusal!=null ||
        (typeof message.reasoning_content==='string' && message.reasoning_content.trim())) fail('UNAVAILABLE');
-    return message.content.trim();
+    const reply=message.content.trim();
+    return includeUsage?{reply,usage:body.usage}:reply;
   } catch(error) {
     if(error instanceof PresentationUpstreamFailure)throw error;
     if(controller.signal.aborted || error?.name==='AbortError')fail('TIMEOUT');

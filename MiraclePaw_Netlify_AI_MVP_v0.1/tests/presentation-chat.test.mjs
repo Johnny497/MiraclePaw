@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createPresentationHandler,config} from '../netlify/functions/presentation-chat.mjs';
 import {generateDeepSeekPresentation,APPROVED_BASE_URL,APPROVED_MODEL} from '../netlify/lib/presentation/deepseek-transport.mjs';
 import {PRESENTATION_ROLE} from '../netlify/lib/presentation/role.mjs';
+import {ALPHA_MODE,ALPHA_PRICE_ATTESTATION,ALPHA_PREVIEW_HOST} from '../netlify/lib/presentation/alpha-quota.mjs';
 
 const host='deploy-preview-99--magenta-churros-99ffc3.netlify.app';
 const url=`https://${host}/api/presentation-chat`;
@@ -22,6 +23,23 @@ function setup(options={}){const calls=[];const e=options.env||env();let row=nul
 test('presentation route has strict edge request limit',()=>{assert.equal(config.path,'/api/presentation-chat');assert.equal(config.rateLimit.windowLimit,3);assert.equal(config.rateLimit.windowSize,60);});
 test('default disabled makes zero paid or quota calls',async()=>{const s=setup({env:env({PRESENTATION_AI_ENABLED:'false'})});const r=await s.handler(request());assert.equal(r.status,503);assert.equal((await r.json()).code,'AI_DISABLED');assert.equal(s.calls.length,0);});
 test('wrong fictional passcode makes zero paid or quota calls',async()=>{const s=setup();const r=await s.handler(request('你好',[],'wrong-fictional'));assert.equal(r.status,401);assert.equal(s.calls.length,0);});
+test('Private Alpha replies with the mode after quota reservation and usage settlement',async()=>{
+  const usage={prompt_tokens:1000,completion_tokens:50,total_tokens:1050};
+  const mock=new Response(JSON.stringify({object:'chat.completion',model:APPROVED_MODEL,usage,
+    choices:[{index:0,finish_reason:'stop',message:{role:'assistant',content:'我喺度陪你。'}}]}),
+  {headers:{'content-type':'application/json'}});
+  const s=setup({env:env({PRESENTATION_QUOTA_MODE:ALPHA_MODE,PRESENTATION_ALPHA_START:String(now-1000),
+    PRESENTATION_DEEPSEEK_PRICE_REVIEWED:ALPHA_PRICE_ATTESTATION,PRESENTATION_PREVIEW_HOST:ALPHA_PREVIEW_HOST,
+    PRESENTATION_QUOTA_WINDOW_ID:undefined}),deepseekResult:mock});
+  const target=`https://${ALPHA_PREVIEW_HOST}/api/presentation-chat`;
+  assert.equal((await s.handler(request('你好',[],'wrong-fictional',target))).status,401);
+  const r=await s.handler(request('今日想傾下天氣',[],'fictional-demo-passcode',target));
+  assert.equal(r.status,200);
+  assert.deepEqual(await r.json(),{reply:'我喺度陪你。',crisis:false,quotaMode:ALPHA_MODE});
+  assert.deepEqual(s.calls.map(call=>call[0]),['read-quota','quota','deepseek','read-quota','quota']);
+  assert.deepEqual(s.calls.at(-1)[2].pending,[]);
+  assert.equal(s.calls.at(-1)[2].budgetUsedMicroHkd,2880);
+});
 test('local current and historical crisis bypass quota and DeepSeek',async()=>{const s=setup();for(const [message,history] of [['我而家想自殺',[]],['傾下天氣',[{role:'user',content:'我想自殺'}]]]){const r=await s.handler(request(message,history));assert.equal(r.status,200);const body=await r.json();assert.equal(body.crisis,true);assert.match(body.reply,/2389 2222/u);}assert.equal(s.calls.length,0);});
 test('one quota admission precedes one nonstreaming DeepSeek request',async()=>{const s=setup();const r=await s.handler(request('我叫阿明，今日想傾下天氣',[{role:'user',content:'你好'},{role:'assistant',content:'你好呀'}]));assert.equal(r.status,200);assert.equal((await r.json()).reply,'我喺度陪你。');assert.deepEqual(s.calls.map(x=>x[0]),['read-quota','quota','deepseek']);const q=s.calls[2];assert.equal(q[1],`${APPROVED_BASE_URL}/chat/completions`);assert.equal(q[2].redirect,'error');const body=JSON.parse(q[2].body);assert.equal(body.model,'deepseek-flash');assert.equal(body.stream,false);assert.deepEqual(body.thinking,{type:'disabled'});assert.equal(body.enable_thinking,undefined);assert.equal(body.n,undefined);assert.equal(body.max_tokens,420);assert.equal(body.messages.at(-1).content,'我叫阿明，今日想傾下天氣');assert.deepEqual(body.messages.slice(1,3).map(x=>x.content),['你好','你好呀']);});
 test('model crisis output is replaced by fixed local support',async()=>{const s=setup({deepseekResult:deepseekResponse('我想自殺')});const r=await s.handler(request());assert.equal((await r.json()).crisis,true);assert.deepEqual(s.calls.map(x=>x[0]),['read-quota','quota','deepseek']);});

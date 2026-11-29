@@ -12,11 +12,12 @@
   const fallbackAdapter = window.MiraclePawAIFallback;
   const triageAdapter = window.MiraclePawTriage;
   const status = $('connectionStatus');
-  const maxTurns = 20;
+  const demoTurnLimit = 20;
   const history = []; // In-memory only: not stored in localStorage or on our server.
   let demoPasscode = '';
   let sending = false;
   let count = 0;
+  let privateAlpha = false;
   let activeRequest = null;
   const requestTimeoutMs = 30000;
 
@@ -44,8 +45,8 @@
     input.disabled = value || !demoPasscode;
     sendButton.disabled = input.disabled;
     if (value) status.textContent = '爪爪諗緊點樣回覆你…';
-    else if (finalStatus) status.textContent = finalStatus + (count >= maxTurns ? ' · 今次試玩到達上限' : '');
-    else if (count >= maxTurns) status.textContent = '今次 AI 試玩到達上限；本地危機支援同免費陪伴仍然可以使用';
+    else if (finalStatus) status.textContent = finalStatus + (!privateAlpha && count >= demoTurnLimit ? ' · 今次試玩到達上限' : '');
+    else if (!privateAlpha && count >= demoTurnLimit) status.textContent = '今次 AI 試玩到達上限；本地危機支援同免費陪伴仍然可以使用';
     else if (!demoPasscode) status.textContent = '免費本地陪伴模式 · AI 對話未啟用';
     else status.textContent = '已準備傳送，首次訊息將驗證連線';
   }
@@ -84,7 +85,7 @@
       $('connectionStatus').textContent = '危機支援資訊已顯示';
       return;
     }
-    if (count >= maxTurns) {
+    if (!privateAlpha && count >= demoTurnLimit) {
       addMessage('assistant', '今次 AI 試玩已到上限；請唔好連續重試。免費本地陪伴同危機支援仍然可以使用。');
       status.textContent = '今次 AI 試玩到達上限；本地危機支援同免費陪伴仍然可以使用';
       return;
@@ -124,6 +125,7 @@
           ? 'AI 試玩請求太密集；唔需要連續重試。'
           : 'AI 暫時未能提供已確認嘅回覆。');
       }
+      if (!decision.crisis) privateAlpha = result?.quotaMode === 'private-alpha';
       pending.remove();
       addMessage('assistant', decision.text);
       addHistory(message, decision.text);
@@ -227,6 +229,7 @@
     $('passcode').value = '';
     history.length = 0;
     count = 0;
+    privateAlpha = false;
     messages.replaceChildren();
     addMessage('assistant', '你好呀，我係爪爪！🍀 新一段對話開始啦。');
     crisisNotice.hidden = true;
