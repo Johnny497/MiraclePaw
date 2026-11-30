@@ -89,6 +89,7 @@ function extractText(response) {
 export default async function handler(request) {
   if (request.method !== 'POST') return json({ error: '只接受 POST 請求。' }, 405);
 
+  if (process.env.PRESENTATION_PUBLIC_PREVIEW !== undefined && process.env.PRESENTATION_PUBLIC_PREVIEW !== 'false') return json({code:'AI_DISABLED',error:'AI 對話暫時由管理員關閉。'},503);
   // Default deny: both explicit flags are required. Missing or invalid values block AI.
   // The free kitten and scripted demonstrations remain available.
   if (process.env.AI_CHAT_DISABLED !== 'false' || process.env.AI_CHAT_ENABLED !== 'true') {
