@@ -134,8 +134,8 @@ test('demo deep links preserve adult acknowledgement and whitelist scene choices
   assert.match(demoHtml,/href="\/showcase\.html"/);
 });
 
-test('main site and gated welcome link to the new stakeholder showcase',()=>{
-  assert.equal((indexHtml.match(/href="\/showcase\.html"/g)||[]).length,2);
+test('About links to the stakeholder showcase',()=>{
+  assert.equal((indexHtml.match(/href="\/showcase\.html"/g)||[]).length,1);
   assert.match(indexHtml,/src="\/app\.js"/);
   assert.match(indexHtml,/src="\/pet\.js"/);
   assert.match(indexHtml,/src="\/mood\.js"/);

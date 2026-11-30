@@ -76,7 +76,7 @@ test('demo consent gate is explicitly for adults and does not require AI credent
   assert.match(demoHtml, /id="demoAdultAgree"/);
   assert.match(demoHtml, /id="demoStart"[^>]*disabled/);
   assert.match(demoHtml, /僅供成年|只供成年/);
-  assert.match(demoHtml, /唔需要 OpenAI API Key 或試玩密碼/);
+  assert.match(demoHtml, /唔需要任何 AI API Key 或試玩密碼/);
   assert.match(demoHtml, /固定劇本 · 非真實 AI/);
   assert.match(demoJs, /if \(!\$\('demoAdultAgree'\)\.checked\) return/);
 });
@@ -90,8 +90,9 @@ test('scripted demo has no API, user text input, analytics or browser persistenc
   assert.doesNotMatch(runtime, /\.innerHTML\s*=/);
 });
 
-test('homepage, welcome gate and AI failure fallback link to the five scripted demos', () => {
-  assert.equal((mainHtml.match(/href="\/demo.html"/g) || []).length, 3);
+test('About contains the single link to the scripted demos', () => {
+  assert.equal((mainHtml.match(/href="\/demo.html"/g) || []).length, 1);
+  assert.match(mainHtml, /id="aboutPaw"[\s\S]*href="\/demo.html"/);
   assert.match(mainHtml, /id="aiFallback"[^>]*role="status"/);
   assert.match(mainHtml, /src="\/app\.js"/);
   assert.match(mainHtml, /src="\/mood\.js"/);

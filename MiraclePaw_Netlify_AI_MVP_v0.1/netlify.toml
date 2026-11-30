@@ -1,4 +1,6 @@
 [build]
+  ignore = "node ./scripts/presentation-deploy-guard.mjs --ignore"
+  command = "node ./scripts/presentation-deploy-guard.mjs"
   publish = "public"
   functions = "netlify/functions"
 
@@ -9,6 +11,7 @@
   for = "/*"
   [headers.values]
     X-Content-Type-Options = "nosniff"
+    X-Robots-Tag = "noindex, nofollow, noarchive"
     Referrer-Policy = "no-referrer"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
     X-Frame-Options = "DENY"
