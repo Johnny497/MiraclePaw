@@ -49,15 +49,20 @@ def api_call(role, task, evidence):
     model = os.environ.get("DEEPSEEK_MODEL")
     if not key or not model:
         raise RuntimeError("Set DEEPSEEK_API_KEY and DEEPSEEK_MODEL first.")
-    body = json.dumps({
+    print("Running: " + role, file=sys.stderr, flush=True)
+    payload = {
         "model": model,
         "messages": [
             {"role": "system", "content": POLICY + "\nRole: " + role + "\nTask: " + task},
             {"role": "user", "content": json.dumps(evidence, ensure_ascii=False)},
         ],
         "stream": False,
-        "max_tokens": 1600,
-    }).encode("utf-8")
+        "max_tokens": 8192 if role == "Judge" else (1024 if role in ROLES else 4096),
+        "thinking": {"type": "disabled"},
+    }
+    if role in ROLES:
+        payload["response_format"] = {"type": "json_object"}
+    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         "https://api.deepseek.com/chat/completions", data=body,
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
@@ -67,10 +72,12 @@ def api_call(role, task, evidence):
         data = json.load(response)
     choice = data["choices"][0]
     if choice.get("finish_reason") != "stop":
-        raise ValueError("Incomplete model response; no verdict generated.")
+        reason = choice.get("finish_reason")
+        safe_reason = reason if reason in ("length", "content_filter", "tool_calls", "insufficient_system_resource") else "unknown"
+        raise ValueError("Incomplete response from " + role + " (" + safe_reason + ")")
     answer = choice["message"]["content"]
     if not isinstance(answer, str) or not answer.strip():
-        raise ValueError("Empty model response.")
+        raise ValueError("Empty model response from " + role)
     return answer
 
 def parse_vote(raw):
@@ -95,7 +102,11 @@ def review(case, call, quick=False):
     votes = []
     for role in roles:
         raw = call(role, 'Vote independently. Output only JSON with "vote": "SUPPORT", "REVISE", or "INSUFFICIENT", and "reason": a concise explanation.', record)
-        votes.append(dict(role=role, **parse_vote(raw)))
+        try:
+            vote = parse_vote(raw)
+        except (ValueError, IndexError):
+            raise ValueError("Invalid vote from " + role) from None
+        votes.append(dict(role=role, **vote))
     counts = {v: sum(j["vote"] == v for j in votes) for v in ("SUPPORT", "REVISE", "INSUFFICIENT")}
     judge = call("Judge", "Synthesize the record and fixed tally. Identify top risks, missing evidence, concrete changes, tests, and release blockers. Do not change votes; do not declare medical or regulatory approval.", dict(record, votes=votes, counts=counts))
     return {"disclaimer": "Simulated AI opinions, not independent human evidence or professional advice.", "model_calls": len(roles)+5, "counts": counts, "record": record, "votes": votes, "judge": judge}
@@ -141,6 +152,8 @@ def main():
         report = review(case, api_call, args.quick)
     except Exception as exc:
         # Avoid printing response bodies, case text or credentials on failure.
+        if type(exc) is ValueError and str(exc).startswith(("Incomplete response from ", "Empty model response from ", "Invalid vote from ")):
+            print(str(exc), file=sys.stderr)
         print("Review failed (" + type(exc).__name__ + "); no verdict issued.", file=sys.stderr)
         sys.exit(1)
     print(json.dumps(report, ensure_ascii=False, indent=2))
