@@ -3,7 +3,7 @@ import {triageInput,triageOutput} from '../lib/crisis-triage.mjs';
 import {buildCompleteContext} from '../lib/providers/orchestrator.mjs';
 import {PRESENTATION_ROLE} from '../lib/presentation/role.mjs';
 import {ALWAYS_ON_MODE,createPresentationQuota,PresentationQuotaDenied} from '../lib/presentation/blob-quota.mjs';
-import {ALPHA_MODE} from '../lib/presentation/alpha-quota.mjs';
+import {ALPHA_MODE,ALPHA_PREVIEW_HOST} from '../lib/presentation/alpha-quota.mjs';
 import {generateDeepSeekPresentation,validateDeepSeekConfig,PresentationUpstreamFailure} from '../lib/presentation/deepseek-transport.mjs';
 
 const BODY_BYTES=30000;
@@ -24,7 +24,21 @@ export function createPresentationHandler({env=process.env,fetchDeepSeek=globalT
     if(env.PRESENTATION_AI_ENABLED!=='true' || env.AI_CHAT_DISABLED!=='false' || runtimeEnv.CONTEXT!=='deploy-preview')
       return json({code:'AI_DISABLED',error:'展示版 AI 對話未啟用；免費本地陪伴仍然可以使用。'},503);
     if(!quota.isAllowedRequest(request.url))return json({code:'AI_DISABLED',error:'展示版尚未準備好。'},503);
+    // Public means static pages are visible; only the opted-in, exact PR #18 AI route is authorized.
+    const publicMode=env.PRESENTATION_PUBLIC_PREVIEW;
+    if(publicMode!==undefined && publicMode!=='false' && publicMode!=='true')return json({code:'AI_DISABLED',error:'展示版尚未準備好。'},503);
     const passcode=env.DEMO_PASSCODE;
+    if(publicMode==='true'){
+      if(env.PRESENTATION_PREVIEW_HOST!==ALPHA_PREVIEW_HOST || env.PRESENTATION_QUOTA_MODE!==ALWAYS_ON_MODE ||
+        env.AI_QUOTA_ENABLED!=='true' || env.PRESENTATION_LOCAL_SAFETY_ACCEPTED!=='true' ||
+        typeof passcode!=='string' || !/^[a-f0-9]{32,64}$/u.test(passcode))
+        return json({code:'AI_DISABLED',error:'展示版尚未準備好。'},503);
+      // Origin is defense in depth, not authentication; the passcode is still mandatory.
+      if(request.headers.get('origin')!==`https://${ALPHA_PREVIEW_HOST}`)
+        return json({code:'UNAUTHORIZED',error:'試玩請求未獲授權。'},403);
+      if(!/^application\/json(?:\s*;|$)/iu.test(request.headers.get('content-type')||''))
+        return json({code:'INVALID_REQUEST',error:'請求格式唔正確。'},415);
+    }
     if(typeof passcode!=='string' || passcode.length<12)return json({code:'AI_DISABLED',error:'展示版尚未準備好。'},503);
     if(!safeCompare(request.headers.get('x-demo-passcode'),passcode))return json({code:'UNAUTHORIZED',error:'試玩密碼唔正確。'},401);
     if(Number(request.headers.get('content-length')||0)>BODY_BYTES)return json({code:'TOO_LARGE',error:'內容太長。'},413);
