@@ -35,6 +35,7 @@ async function postJson(url, payload, key, lease, timeoutMs = 12000) {
 }
 export default async function handler(request) {
   if (request.method !== 'POST') return reply({ error: 'POST only' }, 405);
+  if (process.env.PRESENTATION_PUBLIC_PREVIEW !== undefined && process.env.PRESENTATION_PUBLIC_PREVIEW !== 'false') return reply({code:'SANDBOX_DISABLED',error:'DeepSeek sandbox is disabled.'},503);
   // Disabled by default, even if a key is configured. Never enable on Production.
   if (process.env.AI_CHAT_DISABLED !== 'false' || process.env.DEEPSEEK_TEST_ENABLED !== 'true')
     return reply({ code: 'SANDBOX_DISABLED', error: 'DeepSeek sandbox is disabled.' }, 503);
