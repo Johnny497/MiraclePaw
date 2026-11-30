@@ -137,3 +137,45 @@ test('released replies always fit the existing next-turn history bound',async()=
   const next=setup();assert.equal((await next.handler(request('繼續傾',[{role:'user',content:'你好'},{role:'assistant',content:reply}]))).status,200);
   const over=setup({deepseekResult:deepseekResponse('a'.repeat(901))});assert.equal((await over.handler(request())).status,502);
 });
+
+test('public Preview uses strong passcode, exact origin and always-on route; unauthorized calls do no I/O',async()=>{
+  const strong='0123456789abcdef0123456789abcdef'; // fictional fixture only
+  const target=`https://${ALPHA_PREVIEW_HOST}/api/presentation-chat`;
+  const origin=`https://${ALPHA_PREVIEW_HOST}`;
+  const publicEnv={PRESENTATION_PUBLIC_PREVIEW:'true',PRESENTATION_QUOTA_MODE:'always-on',PRESENTATION_PREVIEW_HOST:ALPHA_PREVIEW_HOST,DEMO_PASSCODE:strong};
+  const req=(over={},to=target,method='POST')=>new Request(to,{method,headers:{'content-type':'application/json','x-demo-passcode':strong,origin,...over},...(method==='POST'?{body:JSON.stringify({message:'虛構測試：今日想傾天氣',history:[]})}:{})});
+  for(const [headers,to,method,status] of [
+    [{'x-demo-passcode':''},target,'POST',401],
+    [{'x-demo-passcode':'incorrect'},target,'POST',401],
+    [{origin:'https://example.invalid'},target,'POST',403],
+    [{origin:'null'},target,'POST',403],
+    [{'content-type':'text/plain'},target,'POST',415],
+    [{},target+'?x=1','POST',503],
+    [{},origin+'/.netlify/functions/presentation-chat','POST',503],
+    [{},'https://deploy-preview-99--magenta-churros-99ffc3.netlify.app/api/presentation-chat','POST',503],
+    [{},target,'GET',405],
+    [{},target,'OPTIONS',405],
+  ]){
+    const s=setup({env:env(publicEnv)});const r=await s.handler(req(headers,to,method));
+    assert.equal(r.status,status);assert.equal(s.calls.length,0);assert.equal(r.headers.get('access-control-allow-origin'),null);
+  }
+  for(const extra of [{DEMO_PASSCODE:'short-weak-passcode'},{PRESENTATION_QUOTA_MODE:'fixed'},{AI_QUOTA_ENABLED:'false'},{PRESENTATION_LOCAL_SAFETY_ACCEPTED:'false'},{PRESENTATION_PUBLIC_PREVIEW:'invalid'},{AI_CHAT_DISABLED:'true'}]){
+    const s=setup({env:env({...publicEnv,...extra})});assert.equal((await s.handler(req())).status,503);assert.equal(s.calls.length,0);
+  }
+  const missingOrigin=setup({env:env(publicEnv)});
+  assert.equal((await missingOrigin.handler(request('你好',[],strong,target))).status,403);assert.equal(missingOrigin.calls.length,0);
+  const prod=setup({env:env(publicEnv)});assert.equal((await prod.handler(req(),{deploy:{context:'production'}})).status,503);assert.equal(prod.calls.length,0);
+  const ok=setup({env:env(publicEnv)});const r=await ok.handler(req());assert.equal(r.status,200);assert.equal((await r.json()).source,'deepseek');
+  assert.deepEqual(ok.calls.map(c=>c[0]),['read-quota','quota','deepseek']);
+  const local=setup({env:env(publicEnv)});const cr=new Request(target,{method:'POST',headers:{origin,'content-type':'application/json','x-demo-passcode':strong},body:JSON.stringify({message:'我想自殺',history:[]})});
+  const response=await local.handler(cr);assert.equal((await response.json()).crisis,true);assert.equal(local.calls.length,0);
+});
+test('public Preview hard-disables both legacy AI functions even with enabling flags',async()=>{
+  const [{default:legacy},{default:sandbox}]=await Promise.all([import('../netlify/functions/chat.mjs'),import('../netlify/functions/deepseek-test.mjs')]);
+  const names=['PRESENTATION_PUBLIC_PREVIEW','AI_CHAT_DISABLED','AI_CHAT_ENABLED','DEEPSEEK_TEST_ENABLED'];
+  const before=Object.fromEntries(names.map(k=>[k,process.env[k]]));
+  try{
+    Object.assign(process.env,{PRESENTATION_PUBLIC_PREVIEW:'true',AI_CHAT_DISABLED:'false',AI_CHAT_ENABLED:'true',DEEPSEEK_TEST_ENABLED:'true'});
+    assert.equal((await legacy(request())).status,503);assert.equal((await sandbox(request())).status,503);
+  }finally{for(const k of names){if(before[k]===undefined)delete process.env[k];else process.env[k]=before[k];}}
+});
