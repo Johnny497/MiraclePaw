@@ -1,0 +1,19 @@
+name: Court offline self-test
+on:
+  pull_request:
+    paths:
+      - 'tools/court_evidence.py'
+      - 'tools/miraclepaw_court.py'
+      - '.github/workflows/court-self-test.yml'
+permissions:
+  contents: read
+jobs:
+  self-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run offline tests
+        run: |
+          python3 -m py_compile tools/court_evidence.py tools/miraclepaw_court.py
+          python3 tools/miraclepaw_court.py --self-test
