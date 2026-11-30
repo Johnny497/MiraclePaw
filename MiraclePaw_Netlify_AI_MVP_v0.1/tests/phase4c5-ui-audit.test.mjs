@@ -5,11 +5,10 @@ import {readFileSync} from 'node:fs';
 const read=(path)=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const app=read('public/app.js'), html=read('public/index.html'), api=read('netlify/functions/chat.mjs');
 const sandbox=read('netlify/functions/deepseek-test.mjs');
-test('local-only entry does not require API passcode',()=>{
- assert.match(app,/\$\('localEntry'\)\?\.addEventListener/);
- const local=app.slice(app.indexOf("$('localEntry')?.addEventListener"),app.indexOf("chatForm.addEventListener"));
- assert.match(local,/demoPasscode = ''/);
- assert.doesNotMatch(local,/fetch\s*\(/);
+test('adult confirmation and AI password are separate controls',()=>{
+ assert.match(html,/id="agree"/);
+ assert.match(html,/id="aiAccessForm"[^>]*hidden/);
+ assert.doesNotMatch(html,/gate-backdrop|aria-modal="true"/);
 });
 test('free companion interaction does not call the API',()=>{
  const local=app.slice(app.indexOf('function reassureNoOuting()'),app.indexOf("$('petHello').addEventListener"));

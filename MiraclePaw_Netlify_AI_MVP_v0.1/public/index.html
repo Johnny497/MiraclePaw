@@ -34,6 +34,9 @@
       <div class="header-label"><span class="status-dot"></span> 互動寵物 v1.5（免費本地陪伴導覽） <span class="head-sep">·</span> 僅供成年持份者測試</div>
     </header>
 
+    <div class="inline-consent">
+      <label><input type="checkbox" id="agree" /> <span>我係成年人，會用虛構資料試玩。</span></label>
+    </div>
     <main class="dashboard">
       <section class="story-panel" aria-label="認識爪爪及自願微行動">
         <div class="eyebrow"><span class="star-icon">✳</span> 無壓力嘅陪伴</div>
@@ -50,13 +53,6 @@
           </div>
           <p class="tour-note">純本頁引導 · 不需 AI 密碼、不扣分、不保存導覽進度；不會自動觸發任何互動或上傳資料。</p>
         </section>
-        <a class="offline-demo-link showcase-entry" href="/activity.html">🧩 v1.2 NGO 青年活動構想 <span>社區 · 技能 · 健康 · 八頁大綱 →</span></a>
-        <a class="offline-demo-link showcase-entry" href="/partners.html">🤝 v1.1 NGO 合作邀請工具包 <span>中英文邀請 · 一頁簡介 · 會議準備 →</span></a>
-        <a class="offline-demo-link showcase-entry" href="/pilot.html">🛡️ v1.0 NGO 試點準備包 <span>風險 · 私隱 · 專業審查 →</span></a>
-        <a class="offline-demo-link showcase-entry" href="/pitch.html">🎤 v0.9 NGO／HKSEC 3 分鐘 Pitch Mode <span>講稿 · 試點 · 成效指標 →</span></a>
-        <a class="offline-demo-link showcase-entry" href="/showcase.html">💡 NGO／HKSEC 評審導覽 <span>講解路線 · 證據界線 →</span></a>
-        <a class="offline-demo-link" href="/review.html">🧾 v0.8 展示驗收與評審 FAQ <span>清單 · 問答 →</span></a>
-        <a class="offline-demo-link" href="/demo.html">🎬 試玩安全情境展示 <span>固定劇本 · 無需 AI →</span></a>
         <div class="pet-stage">
           <span class="stage-decoration deco-a">✳</span>
           <span class="stage-decoration deco-b">✧</span>
@@ -141,7 +137,7 @@
             <button type="button" id="localCompanionStay">今日唔想出門</button>
             <button type="button" id="localCompanionClear" disabled>清除本次示範</button>
           </div>
-          <p>只喺本頁記住虛構選項，重新整理或清除即消失。唔係真實 AI、心理評估或緊急求助。<a href="/demo.html?scene=safety">睇固定危機支援示範</a>。</p>
+          <p>只喺本頁記住虛構選項，重新整理或清除即消失。唔係真實 AI、心理評估或緊急求助。</p>
         </section>
         <section class="little-steps gentle-journey" id="littleSteps" tabindex="-1" hidden aria-labelledby="journeyTitle">
           <div class="steps-heading"><span aria-hidden="true">☀</span><div><strong id="journeyTitle">同爪爪慢慢行</strong><small>自願生活情境 · 冇等級、冇分數</small></div></div>
@@ -174,6 +170,18 @@
           </div>
           <p id="petSocialBoundary" class="pet-social-boundary" hidden>未來真人交流必須另行自願同意；呢個 Demo 冇真人配對、邀請、聯絡或定位功能。</p>
         </section>
+        <section id="aboutPaw" aria-labelledby="aboutPawTitle">
+          <h2 id="aboutPawTitle">關於星爪</h2>
+          <p>星爪係成年團隊及持份者用虛構資料試玩嘅原型，未獲批作未成年人情緒支援。爪爪可以提供免費本地陪伴同廣東話 AI 對話。</p>
+          <p>AI 訊息同最近對話經 Netlify 傳送至 DeepSeek API。星爪只喺目前網頁記住對話，重新整理即清除。請勿輸入真實身份、學生資料或其他敏感資料。危機識別由星爪本地程式處理。</p>
+        <a class="offline-demo-link showcase-entry" href="/activity.html">🧩 v1.2 NGO 青年活動構想 <span>社區 · 技能 · 健康 · 八頁大綱 →</span></a>
+        <a class="offline-demo-link showcase-entry" href="/partners.html">🤝 v1.1 NGO 合作邀請工具包 <span>中英文邀請 · 一頁簡介 · 會議準備 →</span></a>
+        <a class="offline-demo-link showcase-entry" href="/pilot.html">🛡️ v1.0 NGO 試點準備包 <span>風險 · 私隱 · 專業審查 →</span></a>
+        <a class="offline-demo-link showcase-entry" href="/pitch.html">🎤 v0.9 NGO／HKSEC 3 分鐘 Pitch Mode <span>講稿 · 試點 · 成效指標 →</span></a>
+        <a class="offline-demo-link showcase-entry" href="/showcase.html">💡 NGO／HKSEC 評審導覽 <span>講解路線 · 證據界線 →</span></a>
+        <a class="offline-demo-link" href="/review.html">🧾 v0.8 展示驗收與評審 FAQ <span>清單 · 問答 →</span></a>
+        <a class="offline-demo-link" href="/demo.html">🎬 試玩安全情境展示 <span>固定劇本 · 無需 AI →</span></a>
+        </section>
         <p class="footnote">✦ 呢度冇 GPS 定位，微行動只係虛構情境，唔會保存出門紀錄。</p>
       </section>
 
@@ -192,7 +200,7 @@
         </div>
         <div id="aiFallback" class="crisis-notice ai-fallback" role="status" aria-live="polite" hidden>
           <strong>AI 暫時唔可用，陪伴唔會停止</strong>
-          <span>你可以先用 <a href="/demo.html">五個免費虛構固定劇本</a>，毋須 AI API。唔需要連續重試或提供個人資料。</span>
+          <span>你可以繼續用呢頁嘅免費本地陪伴。唔需要連續重試或提供個人資料。</span>
         </div>
         <div class="chat-bottom">
           <div class="suggestions" id="suggestions">
@@ -200,38 +208,27 @@
             <button type="button" data-prompt="我叫阿明，你可以記住我嘅名字嗎？">記住我個名 ✨</button>
             <button type="button" data-local-companion="rest">唔想出門 🌿（本地回應）</button>
           </div>
+          <form id="aiAccessForm" class="inline-ai-access" hidden>
+            <label for="passcode">團隊試玩密碼</label>
+            <p id="aiPrivacy">訊息同最近對話會經 Netlify 傳送至 DeepSeek API。請用虛構資料。</p>
+            <input id="passcode" type="password" autocomplete="off" spellcheck="false" aria-describedby="aiPrivacy" required minlength="12" />
+            <p id="aiAccessError" role="alert" hidden></p>
+            <div class="inline-ai-actions">
+              <button type="submit">驗證並傳送</button>
+              <button type="button" id="cancelAiAccess">取消</button>
+            </div>
+          </form>
           <form id="chatForm" class="composer">
             <label for="userInput" class="sr-only">輸入你想同爪爪講嘅說話</label>
             <textarea id="userInput" rows="1" maxlength="500" placeholder="想同爪爪講啲咩？" disabled></textarea>
             <button type="submit" id="sendButton" aria-label="傳送訊息" disabled><span aria-hidden="true">➤</span></button>
           </form>
-          <div class="composer-footer"><span id="connectionStatus">請先完成試玩確認</span><span>唔係醫療服務 · 如有緊急危險請尋求真人協助</span></div>
+          <div class="composer-footer"><span id="connectionStatus" role="status">請先完成試玩確認</span><span>唔係醫療服務 · 如有緊急危險請尋求真人協助</span></div>
         </div>
       </section>
     </main>
     <footer class="site-footer"><span>© MiraclePaw — 星爪內部概念測試</span><span>不設廣告 · 無監控定位 · 永不以拒絕任務懲罰</span></footer>
   </div>
 
-  <div class="gate-backdrop" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
-    <div class="gate-card">
-      <div class="gate-symbol" aria-hidden="true">🐾</div>
-      <div class="eyebrow">MiraclePaw · 內部 AI Demo</div>
-      <h2 id="gateTitle">歡迎嚟試玩星爪</h2>
-      <p>呢個版本有本地寵物互動動畫，AI 對話需要另行連線，仍屬早期開發，<strong>只供成年團隊成員及持份者測試</strong>，未獲批作未成年人正式情緒支援服務。</p>
-      <div class="gate-warning"><strong>開始前請知道</strong><span>只供獲邀成年團隊成員以完全虛構資料展示。AI 經管理員啟用後，你輸入嘅訊息及最近對話會透過 Netlify 後端傳送至 DeepSeek API。呢個展示版只用本地危機識別，未接入獨立雲端內容審核；唔係正式情緒支援服務。請勿輸入真實學生資料、全名、電話、住址或其他敏感資訊。對話只喺目前網頁記憶，重新整理即清除。</span></div>
-      <a class="offline-demo-link offline-gate-link showcase-entry" href="/showcase.html">💡 NGO／HKSEC 概念展示導覽 <span>成年人持份者 →</span></a>
-      <a class="offline-demo-link offline-gate-link" href="/review.html">🧾 展示前檢查清單同 FAQ <span>成年人內部用途 →</span></a>
-      <a class="offline-demo-link offline-gate-link" href="/demo.html">🎬 冇 API 都可以試玩安全情境劇本 <span>成年人 Demo →</span></a>
-      <form id="gateForm">
-        <label for="passcode">團隊試玩密碼</label>
-        <input id="passcode" type="password" autocomplete="off" spellcheck="false" placeholder="輸入部署時設定嘅密碼" required minlength="12" />
-        <label class="agreement"><input type="checkbox" id="agree" required /><span>我係成年人，明白呢個係未完成安全驗證嘅 Demo，並同意以非敏感測試內容體驗。</span></label>
-        <p id="gateError" class="gate-error" role="alert" hidden></p>
-        <button class="enter-btn" type="submit">開始同爪爪傾偈 <span>→</span></button>
-      </form>
-      <button type="button" id="localEntry" class="local-entry">唔連 AI，先體驗免費陪伴 🐾</button>
-      <p class="local-entry-note">請先勾選成年內部測試確認。此模式無需試玩密碼，AI 對話保持關閉；寵物、心情、微步同導覽照常可用。</p>
-    </div>
-  </div>
 </body>
 </html>

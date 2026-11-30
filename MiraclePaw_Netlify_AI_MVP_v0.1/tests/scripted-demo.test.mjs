@@ -90,8 +90,9 @@ test('scripted demo has no API, user text input, analytics or browser persistenc
   assert.doesNotMatch(runtime, /\.innerHTML\s*=/);
 });
 
-test('homepage, welcome gate and AI failure fallback link to the five scripted demos', () => {
-  assert.equal((mainHtml.match(/href="\/demo.html"/g) || []).length, 3);
+test('About contains the single link to the scripted demos', () => {
+  assert.equal((mainHtml.match(/href="\/demo.html"/g) || []).length, 1);
+  assert.match(mainHtml, /id="aboutPaw"[\s\S]*href="\/demo.html"/);
   assert.match(mainHtml, /id="aiFallback"[^>]*role="status"/);
   assert.match(mainHtml, /src="\/app\.js"/);
   assert.match(mainHtml, /src="\/mood\.js"/);

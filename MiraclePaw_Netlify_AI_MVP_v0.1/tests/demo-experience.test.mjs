@@ -25,15 +25,15 @@ function simulateTour() {
 }
 
 test('v1.5 includes free local entry and clearly separates optional AI', () => {
-  assert.match(html, /id="localEntry"/);
+  assert.match(html, /id="localCompanion"/);
   assert.match(html, /id="agree"/);
   assert.match(html, /id="tourStart"/);
   assert.match(html, /src="\/tour\.js"/);
   assert.match(html, /僅供成年持份者測試/);
-  assert.match(app, /localEntry/);
+  assert.match(html, /id="aiAccessForm"[^>]*hidden/);
   assert.match(app, /demoPasscode = '';/);
-  assert.match(app, /if \(!\$\('agree'\)\.checked\)/);
-  assert.match(app, /AI 對話未啟用/);
+  assert.match(app, /if \(!agree\.checked\)/);
+  assert.match(app, /首次傳送 AI 訊息時需要團隊密碼/);
   assert.match(css, /\.tour-panel/);
 });
 

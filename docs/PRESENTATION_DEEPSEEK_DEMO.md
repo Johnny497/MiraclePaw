@@ -6,6 +6,12 @@ Updated 2026-11-30 HKT. This is the current guide for `presentation/deepseek-fla
 
 [Private Preview #18](https://deploy-preview-18--magenta-churros-99ffc3.netlify.app/) · [Draft PR #18](https://github.com/Johnny497/MiraclePaw/pull/18) · [Issue #17 acceptance record](https://github.com/Johnny497/MiraclePaw/issues/17#issuecomment-7251172307) · [Shutdown deploy](https://app.netlify.com/projects/magenta-churros-99ffc3/deploys/6b0bb48b5483d309d395867a). Tested application SHA: `9bf733eb748fc8d21846fcc8bd2ea0d54f10e716`.
 
+## Founder Preview entry
+
+The home screen opens directly to Paw Paw. The inline adult and fictional-data confirmation enables local demo interactions without a passcode. All five bottom tabs remain available for navigation before confirmation. About contains the privacy notice and stakeholder resources.
+
+In Companion, enter a fictional message and press Send. The first AI request opens an inline password form with the data-sharing notice. Verify and Send submits the draft via the existing server-authenticated endpoint. An incorrect code keeps the draft and prompts again. Crisis support is handled locally before any AI request. Clear and restart resets the page-session consent, passcode and conversation. Existing public-link or private mode settings continue to apply.
+
 ## Optional public-link, passcode-gated founder demo (PR #18)
 
 This supersedes the private-visibility requirement **only when explicitly opting into public-link mode**. Public static pages (including fictional demo materials and free local companionship) are visible to anyone. Only the AI endpoint is passcode-gated; this is not individual authentication or age verification. Do not use real personal data or invite non-founders, minors or external pilot users. Do not turn all previews or Production public to solve this access problem. If Netlify cannot isolate this Preview's visibility, keep it private or provision a separately reviewed isolated site.

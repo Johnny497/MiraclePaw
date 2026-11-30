@@ -5,8 +5,10 @@
   const chatForm = $('chatForm');
   const input = $('userInput');
   const sendButton = $('sendButton');
-  const gate = $('gate');
-  const gateForm = $('gateForm');
+  const agree = $('agree');
+  const access = $('aiAccessForm');
+  const passcode = $('passcode');
+  const accessError = $('aiAccessError');
   const crisisNotice = $('crisisNotice');
   const aiFallback = $('aiFallback');
   const fallbackAdapter = window.MiraclePawAIFallback;
@@ -42,12 +44,13 @@
 
   function setBusy(value, finalStatus = '') {
     sending = value;
-    input.disabled = value || !demoPasscode;
+    input.disabled = value;
     sendButton.disabled = input.disabled;
     if (value) status.textContent = '爪爪諗緊點樣回覆你…';
     else if (finalStatus) status.textContent = finalStatus + (fixedTurnMode && count >= demoTurnLimit ? ' · 今次試玩到達上限' : '');
     else if (fixedTurnMode && count >= demoTurnLimit) status.textContent = '今次 AI 試玩到達上限；本地危機支援同免費陪伴仍然可以使用';
-    else if (!demoPasscode) status.textContent = '免費本地陪伴模式 · AI 對話未啟用';
+    else if (!agree.checked) status.textContent = '試玩前請先確認成年及使用虛構資料';
+    else if (!demoPasscode) status.textContent = '首次傳送 AI 訊息時需要團隊密碼';
     else status.textContent = '已準備傳送，首次訊息將驗證連線';
   }
 
@@ -63,11 +66,14 @@
 
   async function send(text) {
     const message = text.trim();
-    if (!demoPasscode || sending || !message) return;
+    if (sending || !message) return;
+    if (!agree.checked) {
+      input.value = message;
+      status.textContent = '請先確認你係成年人，並只用虛構資料試玩';
+      agree.focus();
+      return;
+    }
     if (aiFallback) aiFallback.hidden = true;
-    addMessage('user', message);
-    input.value = '';
-    input.style.height = 'auto';
 
     // Browser copy is generated from the existing server triage source and parity-tested.
     // The server still independently checks every request; browser routing grants no authorization.
@@ -79,10 +85,18 @@
       return;
     }
     if (local.blockGeneration) {
+      hideAccess();
+      addMessage('user', message);
+      input.value = '';
       addMessage('assistant', local.reply);
       addHistory(message, local.reply);
       showCrisis();
       $('connectionStatus').textContent = '危機支援資訊已顯示';
+      return;
+    }
+    if (!demoPasscode) {
+      input.value = message;
+      showAccess();
       return;
     }
     if (fixedTurnMode && count >= demoTurnLimit) {
@@ -91,6 +105,9 @@
       return;
     }
     count += 1;
+    const userRow = addMessage('user', message);
+    input.value = '';
+    input.style.height = 'auto';
 
     setBusy(true);
     const pending = document.createElement('div');
@@ -119,6 +136,16 @@
       const result = response.ok ? await response.json().catch(() => null) : null;
       if (activeRequest !== controller) return;
       if (controller.signal.aborted) throw new Error('Request timed out');
+      if (response.status === 401) {
+        demoPasscode = '';
+        count -= 1;
+        pending.remove();
+        userRow.remove();
+        input.value = message;
+        finalStatus = '請重新輸入團隊試玩密碼';
+        showAccess('密碼唔正確，請再試。');
+        return;
+      }
       const decision = fallbackAdapter?.classify(response.status, result);
       if (!decision || !decision.showModelText) {
         throw new Error(response.status === 429
@@ -149,43 +176,54 @@
       if (activeRequest === controller) {
         activeRequest = null;
         setBusy(false, finalStatus);
-        input.focus();
+        if (access.hidden) input.focus();
       }
     }
   }
 
-  gateForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!$('agree').checked) return;
-    const code = $('passcode').value;
-    if (code.length < 12) {
-      $('gateError').textContent = '請輸入管理員設定嘅至少 12 位試玩密碼。';
-      $('gateError').hidden = false;
-      return;
-    }
-    demoPasscode = code; // Only in this page memory; not persisted.
-    gate.hidden = true;
-    gate.setAttribute('aria-hidden', 'true');
-    $('passcode').value = '';
-    setBusy(false);
-    input.focus();
-  });
+  function showAccess(error = '') {
+    access.hidden = false;
+    accessError.textContent = error;
+    accessError.hidden = !error;
+    passcode.focus();
+  }
 
-  // Local-only entry still requires the adult internal-demo acknowledgment, but never a passcode or API call.
-  $('localEntry')?.addEventListener('click', () => {
-    if (!$('agree').checked) {
-      $('gateError').textContent = '請先確認你係成年人，並只使用虛構、非敏感嘅內部測試資料。';
-      $('gateError').hidden = false;
+  function hideAccess() {
+    access.hidden = true;
+    passcode.value = '';
+    accessError.hidden = true;
+    accessError.textContent = '';
+  }
+
+  access.addEventListener('submit', event => {
+    event.preventDefault();
+    if (access.hidden || !agree.checked || sending) return;
+    if (passcode.value.length < 12) {
+      showAccess('請輸入至少 12 位嘅團隊試玩密碼。');
       return;
     }
-    demoPasscode = '';
-    $('passcode').value = '';
-    $('gateError').hidden = true;
-    gate.hidden = true;
-    gate.setAttribute('aria-hidden', 'true');
-    setBusy(false);
-    ($('tourStart') || $('petTouch'))?.focus();
+    if (!input.value.trim()) {
+      hideAccess();
+      input.focus();
+      return;
+    }
+    demoPasscode = passcode.value; // Held in page memory and checked by the server on every request.
+    hideAccess();
+    void send(input.value);
   });
+  $('cancelAiAccess').addEventListener('click', () => { hideAccess(); input.focus(); });
+  agree.addEventListener('change', () => {
+    if (!agree.checked) {
+      demoPasscode = '';
+      const previousRequest = activeRequest;
+      activeRequest = null;
+      previousRequest?.abort();
+      messages.querySelector?.('.typing')?.parentElement?.remove();
+      hideAccess();
+    }
+    setBusy(false);
+  });
+  setBusy(false);
 
   chatForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -226,7 +264,7 @@
     previousRequest?.abort();
     sending = false;
     input.value = '';
-    $('passcode').value = '';
+    hideAccess();
     history.length = 0;
     count = 0;
     fixedTurnMode = false;
@@ -236,12 +274,8 @@
     if (aiFallback) aiFallback.hidden = true;
     demoPasscode = '';
     $('agree').checked = false;
-    gate.hidden = false;
-    gate.removeAttribute('aria-hidden');
+    agree.dispatchEvent(new Event('change'));
     $('petSpeech').textContent = 'Hi～ 我係爪爪！';
-    status.textContent = '請先完成試玩確認';
-    input.disabled = true;
-    sendButton.disabled = true;
-    $('passcode').focus();
+    agree.focus();
   });
 })();

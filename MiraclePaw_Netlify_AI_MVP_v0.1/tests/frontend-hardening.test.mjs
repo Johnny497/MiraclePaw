@@ -14,10 +14,10 @@ const browser={};
 vm.runInNewContext(fallbackSource,{globalThis:browser});
 vm.runInNewContext(triageSource,{window:browser});
 const ids=[
-  'messages','chatForm','userInput','sendButton','gate','gateForm',
+  'messages','chatForm','userInput','sendButton','aiAccessForm','cancelAiAccess',
   'crisisNotice','aiFallback','connectionStatus','petSpeech',
   'stepStatus','doneStep','skipStep','petHello','petHelloMessage',
-  'resetChat','agree','passcode','gateError','localEntry','tourStart'
+  'resetChat','agree','passcode','aiAccessError','tourStart'
 ];
 class Element {
   constructor(tag='div'){
@@ -41,6 +41,7 @@ class Element {
     this.focused=false;
   }
   addEventListener(key,fn){this.handlers[key]=fn;}
+  dispatchEvent(event){this.fire(event.type,event);}
   fire(key,arg){return this.handlers[key]?.(arg??{preventDefault(){}});}
   appendChild(x){x.parent=this;this.children.push(x);}
   append(...items){this.children.push(...items);}
@@ -54,7 +55,8 @@ function simulate(fetchImpl=async()=>new Response(JSON.stringify({error:'AI 暫�
   const e=Object.fromEntries(ids.map(id=>[id,new Element(id)]));
   e.aiFallback.hidden=true;
   e.crisisNotice.hidden=true;
-  e.gateError.hidden=true;
+  e.aiAccessForm.hidden=true;
+  e.aiAccessError.hidden=true;
   const localCompanion = new Element('local-companion');
   const allButtons={'[data-prompt]':[],'[data-step]':[],'[data-local-companion]':[localCompanion]};
   const document={
@@ -68,11 +70,21 @@ function simulate(fetchImpl=async()=>new Response(JSON.stringify({error:'AI 暫�
   let timerId=0;
   const setTimeout=(fn,ms)=>{const id=++timerId;timers.set(id,{fn,ms});return id;};
   const clearTimeout=id=>timers.delete(id);
-  vm.runInNewContext(app,{document,fetch,Error,AbortController,setTimeout,clearTimeout,window:{MiraclePawAIFallback:browser.MiraclePawAIFallback,MiraclePawTriage:browser.MiraclePawTriage}},{filename:'app.js'});
+  vm.runInNewContext(app,{document,fetch,Error,AbortController,setTimeout,clearTimeout,Event,window:{MiraclePawAIFallback:browser.MiraclePawAIFallback,MiraclePawTriage:browser.MiraclePawTriage}},{filename:'app.js'});
+  let enterPassword=false;
+  const submit=e.chatForm.handlers.submit;
+  e.chatForm.handlers.submit=event=>{
+    submit(event);
+    if(enterPassword && !e.aiAccessForm.hidden){
+      enterPassword=false;
+      e.passcode.value='mock-passcode-at-least-12-chars';
+      e.aiAccessForm.fire('submit');
+    }
+  };
   return {
     e,requests,localCompanion,timers,
     expire(){for(const {fn} of [...timers.values()])fn();},
-    unlock(){e.agree.checked=true;e.passcode.value='mock-passcode-at-least-12-chars';e.gateForm.fire('submit');}
+    unlock(){e.agree.checked=true;e.agree.fire('change');enterPassword=true;}
   };
 }
 const settle=async()=>{await new Promise(resolve=>setImmediate(resolve));await Promise.resolve();};
@@ -85,7 +97,7 @@ test('refusing to go outside never sends network requests and remains comforting
   assert.match(e.stepStatus.textContent,/唔出去完全可以/);
   assert.match(e.messages.children.at(-1).children[0].textContent,/一樣陪住/);
   s.unlock();
-  assert.equal(e.gate.hidden,true);
+  assert.equal(e.aiAccessForm.hidden,true);
   e.skipStep.fire('click');
   assert.equal(s.requests.length,0);
   assert.match(e.messages.children.at(-1).children[0].textContent,/唔需要交功課/);
@@ -106,7 +118,7 @@ test('upstream AI failure exposes optional scripted-demo fallback without repeat
   assert.match(replies[0].children[0].textContent,/免費本地寵物/);
   assert.match(e.connectionStatus.textContent,/AI 暫時唔可用/);
   assert.match(html,/id="aiFallback"/);
-  assert.match(html,/<a href="\/demo\.html">五個免費虛構固定劇本<\/a>/);
+  assert.match(html, /繼續用呢頁嘅免費本地陪伴/);
   assert.match(html,/role="status" aria-live="polite"/);
 });
 
@@ -189,7 +201,7 @@ test('always-on has no browser turn cap, and only an attributed success shows th
   assert.equal(s.e.connectionStatus.textContent,'DeepSeek 已回覆');
 });
 
-test('reset hides fallback and reopens consent/password gate',async()=>{
+test('reset clears consent, credentials and fallback',async()=>{
   const s=simulate(),e=s.e;
   s.unlock();
   e.userInput.value='測試';
@@ -198,8 +210,8 @@ test('reset hides fallback and reopens consent/password gate',async()=>{
   assert.equal(e.aiFallback.hidden,false);
   e.resetChat.fire('click');
   assert.equal(e.aiFallback.hidden,true);
-  assert.equal(e.gate.hidden,false);
-  assert.equal(e.userInput.disabled,true);
+  assert.equal(e.aiAccessForm.hidden,true);
+  assert.equal(e.userInput.disabled,false);
   assert.equal(e.agree.checked,false);
   assert.equal(s.requests.length,1);
 });
@@ -237,24 +249,31 @@ test('operator disabled response still shows static backup and does not auto-ret
   assert.match(s.e.connectionStatus.textContent,/AI 暫時唔可用/);
 });
 
-test('free local companion requires adult acknowledgment but no passcode, no AI traffic',()=>{
-  const s=simulate(),e=s.e;
-  e.localEntry.fire('click');
-  assert.equal(e.gate.hidden,false,'Age and fictional-data acknowledgement required');
-  assert.match(e.gateError.textContent,/成年人/);
+test('first AI send prompts inline after confirmation; cancel and wrong password keep the draft',async()=>{
+  const s=simulate(async()=>new Response('{}',{status:401})),e=s.e;
+  e.userInput.value='你好呀';
+  e.chatForm.fire('submit');
+  assert.equal(e.agree.focused,true);
+  assert.equal(e.aiAccessForm.hidden,true);
   e.agree.checked=true;
-  e.localEntry.fire('click');
-  assert.equal(e.gate.hidden,true);
-  assert.equal(e.userInput.disabled,true);
-  assert.equal(e.sendButton.disabled,true);
-  assert.match(e.connectionStatus.textContent,/AI 對話未啟用/);
-  assert.equal(s.requests.length,0);
+  e.agree.fire('change');
   e.skipStep.fire('click');
   assert.equal(s.requests.length,0);
-  assert.match(e.petSpeech.textContent,/休息都得/);
-  e.resetChat.fire('click');
-  assert.equal(e.gate.hidden,false);
-  assert.equal(e.agree.checked,false);
+  e.chatForm.fire('submit');
+  assert.equal(e.aiAccessForm.hidden,false);
+  assert.equal(s.requests.length,0);
+  e.cancelAiAccess.fire('click');
+  assert.equal(e.userInput.value,'你好呀');
+  assert.equal(e.aiAccessForm.hidden,true);
+  e.chatForm.fire('submit');
+  e.passcode.value='mock-incorrect-password';
+  e.aiAccessForm.fire('submit');
+  await settle();
+  assert.equal(s.requests.length,1);
+  assert.equal(e.aiAccessForm.hidden,false);
+  assert.equal(e.passcode.value,'');
+  assert.equal(e.userInput.value,'你好呀');
+  assert.match(e.aiAccessError.textContent,/唔正確/);
 });
 
 test('no-outing suggestion is a local reassurance even when AI is available',()=>{
@@ -333,15 +352,15 @@ test('reset during pending fetch discards stale response and keeps new session i
   s.e.chatForm.fire('submit');
   s.e.resetChat.fire('click');
   assert.equal(s.requests[0][1].signal.aborted,true);
-  assert.equal(s.e.gate.hidden,false);
+  assert.equal(s.e.aiAccessForm.hidden,true);
   assert.equal(s.e.userInput.value,'');
   assert.equal(s.e.passcode.value,'');
   resolveOld(new Response(JSON.stringify({reply:'STALE_RESPONSE',crisis:false}),{status:200}));
   await settle();
   assert.equal(s.e.messages.children.length,1);
   assert.doesNotMatch(s.e.messages.children[0].children[0].textContent,/STALE_RESPONSE/);
-  assert.match(s.e.connectionStatus.textContent,/請先完成試玩確認/);
-  assert.equal(s.e.sendButton.disabled,true);
+  assert.match(s.e.connectionStatus.textContent,/確認成年/);
+  assert.equal(s.e.sendButton.disabled,false);
   assert.equal(s.timers.size,0);
   assert.equal(s.requests.length,1);
 });

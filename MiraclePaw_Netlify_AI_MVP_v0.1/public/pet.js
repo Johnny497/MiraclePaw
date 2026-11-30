@@ -25,10 +25,9 @@
   let preferredMood = 'calm';
   const art = pet.querySelector('.cat-art');
   const crisis = $('crisisNotice');
-  const gate = $('gate');
   const agree = $('agree');
   const inCrisis = () => Boolean(crisis && !crisis.hidden);
-  const admitted = () => Boolean(gate && agree && gate.hidden && agree.checked);
+  const admitted = () => Boolean(agree?.checked);
   const poses = Object.freeze({
     pet: 'translateY(7px) rotate(-3deg) scale(.96,1.03)',
     hug: 'scale(1.09,.96) rotate(-4deg)',
@@ -170,7 +169,6 @@
     scheduleBlink();
   }
   const observer = new MutationObserver(syncContext);
-  if (gate) observer.observe(gate, {attributes:true, attributeFilter:['hidden']});
   if (crisis) observer.observe(crisis, {attributes:true, attributeFilter:['hidden']});
   agree?.addEventListener('change', syncContext);
   syncContext();

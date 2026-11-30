@@ -3,9 +3,9 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const panel = $('littleSteps'), status = $('stepStatus'), done = $('doneStep');
-  const skip = $('skipStep'), clear = $('journeyClear'), gate = $('gate'), agree = $('agree');
+  const skip = $('skipStep'), clear = $('journeyClear'), agree = $('agree');
   const crisis = $('crisisNotice'), pet = $('petSpeech');
-  if (![panel, status, done, skip, clear, gate, agree, crisis, pet].every(Boolean)) return;
+  if (![panel, status, done, skip, clear, agree, crisis, pet].every(Boolean)) return;
   const scenes = Object.freeze({
     view: ['望一望窗外', '留喺原位望一望都得，唔需要行近窗邊。'],
     window: ['窗邊休息', '如果舒服，可以想像喺安全嘅窗邊坐一陣，唔使開窗。'],
@@ -19,7 +19,7 @@
   let selected = '', interacted = false;
   const initial = '今日想留喺邊個情境都得，唔揀都可以。';
   const crisisText = '而家唔需要做任何微行動。可以休息，爪爪仍然喺度陪你。';
-  const admitted = () => gate.hidden && agree.checked;
+  const admitted = () => agree.checked;
   const canChoose = () => admitted() && crisis.hidden;
   function sync() {
     buttons.forEach(button => {
@@ -32,7 +32,7 @@
   function reset(text = initial) {
     selected = ''; interacted = false; status.textContent = text; sync();
   }
-  function syncGate() {
+  function syncConsent() {
     panel.hidden = !admitted();
     if (panel.hidden) reset();
     else if (!crisis.hidden) reset(crisisText);
@@ -70,9 +70,8 @@
     skip.focus();
   });
   $('resetChat')?.addEventListener('click', () => { reset(); panel.hidden = true; });
-  const observer = new MutationObserver(syncGate);
-  observer.observe(gate, {attributes:true, attributeFilter:['hidden']});
+  const observer = new MutationObserver(syncConsent);
   observer.observe(crisis, {attributes:true, attributeFilter:['hidden']});
-  agree.addEventListener('change', syncGate);
-  reset(); syncGate();
+  agree.addEventListener('change', syncConsent);
+  reset(); syncConsent();
 })();

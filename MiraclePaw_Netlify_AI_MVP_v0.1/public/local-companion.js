@@ -6,9 +6,8 @@
   const reply = document.getElementById('localCompanionReply');
   const clear = document.getElementById('localCompanionClear');
   const resetChat = document.getElementById('resetChat');
-  const gate = document.getElementById('gate');
   const agree = document.getElementById('agree');
-  const admitted = () => Boolean(gate && agree && gate.hidden && agree.checked);
+  const admitted = () => Boolean(agree?.checked);
   const names = Object.freeze({ ming: '阿明', yan: '阿欣' });
   const moods = Object.freeze({
     tired: { label: '有啲攰', text: '攰攰哋嘅時候，唔需要勉強自己做任何嘢。' },
@@ -65,7 +64,7 @@
     reset();
     follow.focus();
   });
-  function syncGate() {
+  function syncConsent() {
     panel.hidden = !admitted();
     if (panel.hidden) reset();
   }
@@ -74,9 +73,6 @@
     panel.hidden = true;
   });
   reset();
-  syncGate();
-  if (gate && agree) {
-    new MutationObserver(syncGate).observe(gate, { attributes: true, attributeFilter: ['hidden'] });
-    agree.addEventListener('change', syncGate);
-  }
+  syncConsent();
+  agree?.addEventListener('change', syncConsent);
 })();

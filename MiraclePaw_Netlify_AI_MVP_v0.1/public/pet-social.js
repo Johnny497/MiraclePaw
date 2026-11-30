@@ -4,15 +4,15 @@
   const $ = id => document.getElementById(id);
   const panel = $('petSocial'), openButton = $('petHello'), message = $('petHelloMessage');
   const choices = $('petSocialChoices'), info = $('petSocialInfo'), leave = $('petSocialLeave');
-  const boundary = $('petSocialBoundary'), gate = $('gate'), agree = $('agree'), crisis = $('crisisNotice');
-  if (![panel, openButton, message, choices, info, leave, boundary, gate, agree, crisis].every(Boolean)) return;
+  const boundary = $('petSocialBoundary'), agree = $('agree'), crisis = $('crisisNotice');
+  if (![panel, openButton, message, choices, info, leave, boundary, agree, crisis].every(Boolean)) return;
   const buttons = [...choices.querySelectorAll('[data-social-reply]')];
   const replies = Object.freeze({
     wave: '爪爪：Hi 豆豆！👋　豆豆：見到你真好，唔使再做任何嘢。',
     quiet: '爪爪同豆豆靜靜望住雲。唔講嘢、唔繼續都可以。',
   });
   let active = false, replied = false;
-  const admitted = () => gate.hidden && agree.checked;
+  const admitted = () => agree.checked;
   const available = () => admitted() && crisis.hidden;
   function close(text = '') {
     active = false; replied = false;
@@ -54,7 +54,6 @@
   });
   $('resetChat')?.addEventListener('click', () => { close(); panel.hidden = true; });
   const observer = new MutationObserver(sync);
-  observer.observe(gate, {attributes:true, attributeFilter:['hidden']});
   observer.observe(crisis, {attributes:true, attributeFilter:['hidden']});
   agree.addEventListener('change', sync);
   // Existing app.js click handler delegates here, keeping a single entry point.
