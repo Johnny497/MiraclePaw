@@ -22,6 +22,9 @@
 .shell-safety .crisis-notice { margin: 0 0 5px; font-size: 13px; }
 .shell-tour-active { position: sticky; top: 0; z-index: 8; max-height: 42vh; overflow: auto; }
 .shell-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 15; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); width: min(100%, 860px); padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 3px; background: #fffefa; border: 1px solid #d5e3d6; border-bottom: 0; border-radius: 20px 20px 0 0; box-shadow: 0 -4px 24px #25473512; }
+/* Keep the bottom navigation reachable above the Netlify Deploy Preview drawer. */
+body:has(iframe[title="Netlify Drawer"]) .app-shell[data-shell-ready] { padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
+body:has(iframe[title="Netlify Drawer"]) .shell-nav { bottom: 48px; }
 .shell-nav-button { min-width: 0; min-height: 58px; border: 1px solid transparent; border-radius: 13px; background: transparent; color: #456753; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; padding: 5px 2px; }
 .shell-nav-icon { font-size: 21px; line-height: 1.2; }
 .shell-nav-label { font-size: 12px; font-weight: 650; }
